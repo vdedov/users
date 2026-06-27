@@ -1,0 +1,37 @@
+services:
+  db_test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: users_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d users_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis_test:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  tests:
+    build: .
+    command: pytest -v --asyncio-mode=auto
+    environment:
+      DATABASE_URL: postgresql+asyncpg://test:test@db_test:5432/users_test
+      REDIS_URL: redis://redis_test:6379/0
+      SECRET_KEY: test-secret-key-32-characters-longx
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      ENVIRONMENT: development
+    depends_on:
+      db_test:
+        condition: service_healthy
+      redis_test:
+        condition: service_healthy
